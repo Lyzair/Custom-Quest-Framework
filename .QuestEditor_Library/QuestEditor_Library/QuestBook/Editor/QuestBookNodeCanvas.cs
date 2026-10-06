@@ -7,6 +7,7 @@ using Verse;
 
 namespace QuestEditor_Library
 {
+    [StaticConstructorOnStartup]
     public class QuestBookNodeCanvas
     {
         public QuestBookStep SelectedStep { get; private set; }

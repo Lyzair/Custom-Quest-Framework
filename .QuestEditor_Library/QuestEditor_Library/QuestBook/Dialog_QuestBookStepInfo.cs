@@ -5,6 +5,7 @@ using Verse;
 
 namespace QuestEditor_Library
 {
+    [StaticConstructorOnStartup]
     public class Dialog_QuestBookStepInfo : Window
     {
         public Dialog_QuestBookStepInfo(QuestBookStep step, QuestBookInstance instance)

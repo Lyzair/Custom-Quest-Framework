@@ -7,6 +7,7 @@ using Verse;
 
 namespace QuestEditor_Library
 {
+    [StaticConstructorOnStartup]
     public class Dialog_EditQuestBookStep : Window
     {
         public Dialog_EditQuestBookStep(QuestBookStep step, QuestBookDef book)
