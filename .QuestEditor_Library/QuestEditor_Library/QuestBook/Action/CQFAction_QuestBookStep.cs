@@ -76,7 +76,7 @@ namespace QuestEditor_Library
         public override XElement SaveToXElement(string nodeName)
         {
             XElement result = base.SaveToXElement(nodeName);
-            result.Add(new XElement("bookDef", selectedBookDef?.defName));
+            result.Add(new XElement("selectedBookDef", selectedBookDef?.defName));
             result.Add(new XElement("stepId", stepId));
             return result;
         }
@@ -126,6 +126,7 @@ namespace QuestEditor_Library
 
         [Unsaved(false)]
         internal QuestBookDef editorBook;
+        [LoadAlias("bookDef")]
         public QuestBookDef selectedBookDef;
         [NoTranslate]
         protected internal string stepId;

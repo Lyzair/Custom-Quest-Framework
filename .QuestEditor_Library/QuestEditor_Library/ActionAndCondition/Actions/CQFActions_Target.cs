@@ -2735,6 +2735,17 @@ namespace QuestEditor_Library
                 this.message = edited_message;
         }
 
+        public override XElement SaveToXElement(string nodeName)
+        {
+            XElement result = base.SaveToXElement(nodeName);
+            if (!this.message.NullOrEmpty())
+            {
+                result.Add(new XElement("message", this.message));
+            }
+
+            return result;
+        }
+
         public override void Work(Dictionary<string, TargetInfo> targets, Quest quest)
         {
             GenGameEnd.EndGameDialogMessage((this.message.CanTranslate() ? this.message.Translate().ToString() : this.message));

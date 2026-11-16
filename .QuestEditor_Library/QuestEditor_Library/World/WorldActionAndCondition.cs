@@ -442,6 +442,7 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.conditions, "conditions", LookMode.Deep);
         }
 
+        [LoadAlias("condition")]
         public List<WorldCondition> conditions = new List<WorldCondition>();
     }
 
@@ -473,6 +474,7 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.conditions, "conditions", LookMode.Deep);
         }
 
+        [LoadAlias("condition")]
         public List<WorldCondition> conditions = new List<WorldCondition>();
     }
 
