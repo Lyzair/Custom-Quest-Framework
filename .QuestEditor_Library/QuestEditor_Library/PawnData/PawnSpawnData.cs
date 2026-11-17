@@ -21,9 +21,41 @@ namespace QuestEditor_Library
         {
             get
             {
-                if (string.IsNullOrWhiteSpace(this.entityBookId)) this.entityBookId = Guid.NewGuid().ToString("N");
+                if (string.IsNullOrWhiteSpace(this.entityBookId)) this.entityBookId = this.NewEntityBookId();
                 return "spawn:" + this.entityBookId;
             }
+        }
+
+        /// <summary>
+        /// Id for a recipe that has none (a def or quest XML without entityBookId, a recipe made at runtime).
+        /// Every peer of a multiplayer game must get the same id - it keys the saved entity book records -
+        /// so outside the editor it is a hash of the recipe's content, not a random Guid. The editor keeps
+        /// Guids: two recipes it creates or copies with the same content must stay distinct.
+        /// </summary>
+        private string NewEntityBookId()
+        {
+            if (CQFEditorBridge.IsLoaded) return Guid.NewGuid().ToString("N");
+            string content;
+            this.entityBookId = "pending";
+            try
+            {
+                XElement element = this.SaveToXElement("PawnSpawnData");
+                element.Element("entityBookId")?.Remove();
+                content = element.ToString(SaveOptions.DisableFormatting);
+            }
+            catch (Exception)
+            {
+                content = this.GetType().FullName + "|" + this.dataName + "|" + this.kind?.defName + "|" + this.count;
+            }
+            finally
+            {
+                this.entityBookId = "";
+            }
+            using System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create();
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(content));
+            StringBuilder id = new StringBuilder(32);
+            for (int i = 0; i < 16; i++) id.Append(hash[i].ToString("x2"));
+            return id.ToString();
         }
 
         public virtual PawnSpawnData Copy()
@@ -480,7 +512,7 @@ namespace QuestEditor_Library
         public virtual void ExposeData()
         {
             if (Scribe.mode == LoadSaveMode.Saving && string.IsNullOrWhiteSpace(this.entityBookId))
-                this.entityBookId = Guid.NewGuid().ToString("N");
+                this.entityBookId = this.NewEntityBookId();
             Scribe_Values.Look(ref this.entityBookId, "entityBookId", "");
             Scribe_Values.Look(ref this.dataName, "QE_PawnData_dataName");
             Scribe_Values.Look(ref this.buffer, "QE_PawnData_buffer");
@@ -568,7 +600,7 @@ namespace QuestEditor_Library
         [NoTranslate]
         public string dataName = "undefined";
         [NoTranslate]
-        public string entityBookId = Guid.NewGuid().ToString("N");
+        public string entityBookId = "";
         public string buffer;
         public string bufferMax;
         public string buffer_time;
