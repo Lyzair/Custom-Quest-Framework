@@ -548,7 +548,7 @@ namespace QuestEditor_Library
 
         public override void Work(Dictionary<string, TargetInfo> targets, Quest quest)
         {
-            if (targets.TryGetValue("Trigger", out TargetInfo t1) && t1.Thing is Thing thing && thing.Faction != Faction.OfPlayer)
+            if (targets.TryGetValue("Trigger", out TargetInfo t1) && t1.Thing is Thing thing && thing.Faction?.IsPlayer != true)
             {
                 return;
             }

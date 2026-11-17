@@ -75,13 +75,13 @@ namespace QuestEditor_Library
         private void DoEnter(Caravan caravan, MainSite site)
         {
             LookTargets lookTargets = new LookTargets(caravan.PawnsListForReading);
-            bool draftColonists = site.Faction == null || site.Faction.HostileTo(Faction.OfPlayer);
+            bool draftColonists = site.Faction == null || site.Faction.HostileTo(caravan.Faction ?? Faction.OfPlayer);
             bool generated = !site.HasMap;
             Map map = GetOrGenerateMapUtility.GetOrGenerateMap(site.Tile, site.PreferredMapSize, null, null, false);
             if (generated)
             {
                 Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
-                PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter_Send(map.mapPawns.AllPawns, "LetterRelatedPawnsSite".Translate(Faction.OfPlayer.def.pawnsPlural), LetterDefOf.NeutralEvent, true, true);
+                PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter_Send(map.mapPawns.AllPawns, "LetterRelatedPawnsSite".Translate((caravan.Faction ?? Faction.OfPlayer).def.pawnsPlural), LetterDefOf.NeutralEvent, true, true);
                 StringBuilder stringBuilder = new StringBuilder();
                 stringBuilder.Append("LetterCaravanEnteredMap".Translate(caravan.Label, site).CapitalizeFirst());
                 this.AppendThreatInfo(stringBuilder, site, map, out LetterDef letterDef, out LookTargets allLookTargets);

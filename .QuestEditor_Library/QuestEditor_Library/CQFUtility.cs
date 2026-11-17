@@ -360,12 +360,14 @@ namespace QuestEditor_Library
 
         public static List<Thing> AllConsumableThing(Map map)
         {
-            return map.listerThings.AllThings.FindAll(t => !t.IsForbidden(Faction.OfPlayer) && !t.Position.Fogged(map)).ListFullCopy();
+            Faction player = QuestBookFactionUtility.ContextPlayerFaction(map);
+            return map.listerThings.AllThings.FindAll(t => !t.IsForbidden(player) && !t.Position.Fogged(map)).ListFullCopy();
         }
 
         public static List<Thing> AllConsumableThingForDef(ThingDef def, Map map)
         {
-            return map.listerThings.ThingsOfDef(def).FindAll(t => !t.IsForbidden(Faction.OfPlayer) && !t.Position.Fogged(map)).ListFullCopy();
+            Faction player = QuestBookFactionUtility.ContextPlayerFaction(map);
+            return map.listerThings.ThingsOfDef(def).FindAll(t => !t.IsForbidden(player) && !t.Position.Fogged(map)).ListFullCopy();
         }
 
         public static bool CheckRequiredThings(List<CQFThingData> requiredThings, List<Thing> things, out ThingDef def, out int count, out int limit)

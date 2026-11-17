@@ -979,7 +979,7 @@ namespace QuestEditor_Library
                 {
                     if (this.faction.isPlayer)
                     {
-                        thing.SetFaction(Faction.OfPlayer);
+                        thing.SetFaction(QuestBookFactionUtility.ContextPlayerFaction(thing.MapHeld, quest, targets.Values));
                         return;
                     }
 
@@ -1572,7 +1572,7 @@ namespace QuestEditor_Library
             {
                 if (t.Value.Map != null)
                 {
-                    Find.CurrentMap.weatherManager.eventHandler.AddEvent(new WeatherEvent_LightningStrike(t.Value.Map, t.Value.CenterCell));
+                    t.Value.Map.weatherManager.eventHandler.AddEvent(new WeatherEvent_LightningStrike(t.Value.Map, t.Value.CenterCell));
                 }
             });
         }
@@ -2321,16 +2321,17 @@ namespace QuestEditor_Library
 
         public override void RealWork(Dictionary<string, TargetInfo> targets, Quest quest)
         {
+            Faction player = QuestBookFactionUtility.ContextPlayerFaction(null, quest, targets.Values);
             if (this.fixedFaction != null)
             {
-                Faction.OfPlayer.TryAffectGoodwillWith(Find.FactionManager.FirstFactionOfDef(this.fixedFaction), this.isIncrease ? this.value : -this.value, this.sendLetter, this.sendLetter, null, targets.First().Value);
+                player.TryAffectGoodwillWith(Find.FactionManager.FirstFactionOfDef(this.fixedFaction), this.isIncrease ? this.value : -this.value, this.sendLetter, this.sendLetter, null, targets.First().Value);
             }
             else
             {
                 targets.ToList().ForEach(t =>
                 {
                     if (t.Value.Thing is Thing thing && thing.Faction is Faction f)
-                        Faction.OfPlayer.TryAffectGoodwillWith(f, this.isIncrease ? this.value : -this.value, this.sendLetter, this.sendLetter, this.eventDef, targets.First().Value);
+                        player.TryAffectGoodwillWith(f, this.isIncrease ? this.value : -this.value, this.sendLetter, this.sendLetter, this.eventDef, targets.First().Value);
                 });
             }
         }

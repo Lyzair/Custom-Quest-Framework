@@ -651,11 +651,11 @@ namespace QuestEditor_Library
             }
             if (this.faction == "Player")
             {
-                return pawn.Faction == Faction.OfPlayer;
+                return pawn.Faction?.IsPlayer == true;
             }
             if (this.faction == "Hostile" || this.faction == "RandomHostile")
             {
-                return pawn.Faction != null && pawn.Faction.HostileTo(Faction.OfPlayer);
+                return pawn.Faction != null && pawn.Faction.HostileTo(QuestBookFactionUtility.ContextPlayerFaction(map));
             }
             if (this.faction == "Ally" || this.faction == "RandomAlly")
             {

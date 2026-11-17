@@ -543,12 +543,20 @@ namespace QuestEditor_Library
             this.parameters = new List<TargetWithKey>();
             parameters.ToList().ForEach(p => this.parameters.Add(new TargetWithKey(p.Key,p.Value)));
             this.delayTime = delayTime;
+            // The faction whose context queued the action (a player's command, a map tick, a quest book scope).
+            this.issuer = Current.Game != null ? Faction.OfPlayer : null;
         }
         public virtual void Execute() 
         {
             Dictionary<string, TargetInfo> parameters = new Dictionary<string, TargetInfo>();
             this.parameters.ForEach(p => parameters.Add(p.key,p.target));
-            this.action.Work(parameters,quest);
+            // Requests run from GameComponentTick: in a multifaction game that is a world-level tick whose
+            // Faction.OfPlayer owns nothing, so run the action as the player faction it belongs to.
+            Faction owner = QuestBookFactionUtility.ContextPlayerFaction(null, quest, parameters.Values, issuer);
+            using (QuestBookFactionUtility.Enter(owner))
+            {
+                this.action.Work(parameters,quest);
+            }
         }
         public override string ToString()
         {
@@ -565,10 +573,12 @@ namespace QuestEditor_Library
             Scribe_References.Look(ref this.quest, "quest");
             Scribe_Collections.Look(ref this.parameters, "parameters",LookMode.Deep);
             Scribe_Values.Look(ref this.delayTime, "delayTime");
+            Scribe_References.Look(ref this.issuer, "issuer");
         }
 
         CQFAction action;
         Quest quest;
+        Faction issuer;
         List<TargetWithKey> parameters;
         public int delayTime;
     }

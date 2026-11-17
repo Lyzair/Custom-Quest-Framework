@@ -54,7 +54,7 @@ namespace QuestEditor_Library
 
         public override void Work(Dictionary<string, TargetInfo> targets, Quest quest)
         {
-            if (this.TryGetMap(targets, out Map map) && MapComponent_CustomMapData.GetComp(map)is MapComponent_CustomMapData comp)
+            if (this.TryGetMap(targets, quest, out Map map) && MapComponent_CustomMapData.GetComp(map)is MapComponent_CustomMapData comp)
             {
                 comp.AddOrReplaceEventArea(new CQFEventArea() { key = this.key, faction = this.faction, onlyHumanlike = this.onlyHumanlike, actions = this.actions.ListFullCopy() }, this.replaceExisting);
             }
@@ -69,7 +69,7 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.actions, "actions", LookMode.Deep);
         }
 
-        private bool TryGetMap(Dictionary<string, TargetInfo> targets, out Map map)
+        private bool TryGetMap(Dictionary<string, TargetInfo> targets, Quest quest, out Map map)
         {
             map = null;
             if (targets != null)
@@ -84,11 +84,21 @@ namespace QuestEditor_Library
                 }
             }
 
-            if (Find.CurrentMap != null)
+            // No target on a map: the quest's map, else a home map of the player faction it runs for.
+            // Not Find.CurrentMap - that is the map each player looks at and differs between peers.
+            if (quest != null)
             {
-                map = Find.CurrentMap;
+                foreach (RimWorld.Planet.GlobalTargetInfo target in quest.QuestLookTargets)
+                {
+                    map = target.Map ?? (target.WorldObject as RimWorld.Planet.MapParent)?.Map;
+                    if (map != null)
+                    {
+                        return true;
+                    }
+                }
             }
 
+            map = System.Linq.Enumerable.FirstOrDefault(QuestBookFactionUtility.HomeMaps(QuestBookFactionUtility.ContextPlayerFaction(null, quest, targets?.Values)));
             return map != null;
         }
 

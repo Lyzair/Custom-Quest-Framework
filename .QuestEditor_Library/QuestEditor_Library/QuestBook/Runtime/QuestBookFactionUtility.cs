@@ -72,6 +72,71 @@ namespace QuestEditor_Library
             return ofPlayer;
         }
 
+        /// <summary>
+        /// The player faction quest actions act for. With one player faction this is always
+        /// <see cref="Faction.OfPlayer"/>. With several (multifaction) <see cref="Faction.OfPlayer"/> can be a
+        /// faction that owns nothing (Multiplayer's spectator faction in world-level ticks), so the first of
+        /// these that owns a home map wins: <paramref name="preferred"/> (e.g. the faction that queued a
+        /// delayed action), the player owner of <paramref name="map"/>, the player owner of a target or its
+        /// map, <see cref="Faction.OfPlayer"/>, then <see cref="DefaultOwner"/> for the quest.
+        /// </summary>
+        public static Faction ContextPlayerFaction(Map? map = null, Quest? quest = null, IEnumerable<TargetInfo>? targets = null, Faction? preferred = null)
+        {
+            Faction ofPlayer = Faction.OfPlayer;
+            if (!Multifaction())
+            {
+                return ofPlayer;
+            }
+            if (preferred != null && preferred.IsPlayer && HasHomeMap(preferred))
+            {
+                return preferred;
+            }
+            Faction? owner = MapPlayerOwner(map);
+            if (owner != null)
+            {
+                return owner;
+            }
+            if (targets != null)
+            {
+                foreach (TargetInfo target in targets)
+                {
+                    if (target.Thing?.Faction is Faction faction && faction.IsPlayer && HasHomeMap(faction))
+                    {
+                        return faction;
+                    }
+                    owner = MapPlayerOwner(target.Map);
+                    if (owner != null)
+                    {
+                        return owner;
+                    }
+                }
+            }
+            if (ofPlayer != null && HasHomeMap(ofPlayer))
+            {
+                return ofPlayer;
+            }
+            return DefaultOwner(quest);
+        }
+
+        private static bool Multifaction()
+        {
+            int count = 0;
+            foreach (Faction faction in Find.FactionManager.AllFactionsListForReading)
+            {
+                if (faction.IsPlayer && ++count > 1)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static Faction? MapPlayerOwner(Map? map)
+        {
+            Faction? faction = map?.info?.parent?.Faction;
+            return faction != null && faction.IsPlayer && IsOwnedHome(map!, faction) ? faction : null;
+        }
+
         /// <summary>Player faction looked up by load id or name (ordinal, case-insensitive); null when none matches.</summary>
         public static Faction? FindPlayerFaction(string? idOrName)
         {
