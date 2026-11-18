@@ -225,6 +225,9 @@ namespace QuestEditor_Library
                     steps.Add(stepState);
                 }
             }
+            // The book starts here: Initialize runs once, when the instance is created (bound to a quest or
+            // auto-started), never on load or hot reload. Its start actions run before the first step activates.
+            RunActions(bookDef?.onStartActions, boundQuest);
             ActivateFirstStep();
         }
 
