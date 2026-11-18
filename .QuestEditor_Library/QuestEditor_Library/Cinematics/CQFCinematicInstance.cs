@@ -11,13 +11,17 @@ public sealed class CQFCinematicInstance : IExposable
     public CQFCinematicInstance() { }
 
     public CQFCinematicInstance(CQFCinematicDef definition, Dictionary<string, TargetInfo> targets, Quest? quest = null, bool preview = false)
+        : this(definition, targets, quest, preview, 0) { }
+
+    public CQFCinematicInstance(CQFCinematicDef definition, Dictionary<string, TargetInfo> targets, Quest? quest, bool preview, int playId)
     {
+        this.playId = playId;
         this.definition = definition;
         definitionName = definition.defName;
         runningGame = Current.Game;
         this.quest = quest;
         isPreview = preview;
-        Map fallbackMap = targets.Values.Select(target => target.Map).FirstOrDefault(candidate => candidate != null) ?? Find.CurrentMap;
+        Map? fallbackMap = targets.Values.Select(target => target.Map).FirstOrDefault(candidate => candidate != null) ?? FallbackMap(quest);
         if (fallbackMap == null) throw new InvalidOperationException("[CQF] A cinematic requires an active map.");
         targets = definition.ResolveBindings(fallbackMap, targets, quest);
         parameters = targets.Select(pair => new CQFCinematicTarget(pair.Key, pair.Value)).ToList();
@@ -39,7 +43,7 @@ public sealed class CQFCinematicInstance : IExposable
         if (selectedMap == null)
         {
             selectedMap = availableMaps.FirstOrDefault(candidate => !candidate.Disposed
-                && targets.Values.Any(target => target.Thing != null && candidate.spawnedThings.Contains(target.Thing))) ?? Find.CurrentMap;
+                && targets.Values.Any(target => target.Thing != null && candidate.spawnedThings.Contains(target.Thing))) ?? FallbackMap(quest);
         }
         map = selectedMap ?? throw new InvalidOperationException("[CQF] A cinematic requires an active map.");
         if (!parameters.Any(pair => pair.key == "Position"))
@@ -61,6 +65,16 @@ public sealed class CQFCinematicInstance : IExposable
         addQuestPrefix = definition.addQuestPrefix;
     }
 
+    // The viewed map in single player (unchanged); in lockstep playback the view differs per peer, so the
+    // quest's first map, else the first player home map.
+    private static Map? FallbackMap(Quest? quest)
+    {
+        if (!GameComponent_Cinematics.Lockstep) return Find.CurrentMap;
+        Map? questMap = quest?.QuestLookTargets.Select(target => target.Map).FirstOrDefault(candidate => candidate != null && !candidate.Disposed);
+        return questMap ?? Find.AnyPlayerHomeMap ?? Find.Maps.FirstOrDefault();
+    }
+
+    public int PlayId => playId;
     public CQFCinematicDef Definition => definition;
     public Map Map => map;
     public Quest? Quest => quest;
@@ -86,15 +100,43 @@ public sealed class CQFCinematicInstance : IExposable
         runningGame = Current.Game;
         if (outcome == CQFCinematicOutcome.Pending)
         {
-            originalMap = Find.CurrentMap;
-            originalCamera = Find.Camera.transform.position;
-            originalSize = Find.CameraDriver.RootSize;
-            cameraCaptured = true;
+            CaptureView();
             outcome = CQFCinematicOutcome.Playing;
         }
         if (map == null || map.Disposed) throw new InvalidOperationException("[CQF] Cinematic map no longer exists.");
         GameComponent_MapManager.Instance?.Activate(map);
         Current.Game.CurrentMap = map;
+        RestoreSteps();
+    }
+
+    /// <summary>Lockstep playback: the simulation half of <see cref="Start"/> - no view is read or changed.</summary>
+    public void StartSimulation()
+    {
+        runningGame = Current.Game;
+        if (outcome == CQFCinematicOutcome.Pending) outcome = CQFCinematicOutcome.Playing;
+        if (map == null || map.Disposed) throw new InvalidOperationException("[CQF] Cinematic map no longer exists.");
+        GameComponent_MapManager.Instance?.Activate(map);
+        RestoreSteps();
+    }
+
+    /// <summary>Lockstep playback: the view half of <see cref="Start"/>, per peer.</summary>
+    public void AttachPresentation()
+    {
+        if (map == null || map.Disposed) throw new InvalidOperationException("[CQF] Cinematic map no longer exists.");
+        if (!cameraCaptured) CaptureView();
+        Current.Game.CurrentMap = map;
+    }
+
+    private void CaptureView()
+    {
+        originalMap = Find.CurrentMap;
+        originalCamera = Find.Camera.transform.position;
+        originalSize = Find.CameraDriver.RootSize;
+        cameraCaptured = true;
+    }
+
+    private void RestoreSteps()
+    {
         for (int index = 0; index < steps.Count; index++)
         {
             CQFCinematicStepState child = state.Child(index);
@@ -191,6 +233,7 @@ public sealed class CQFCinematicInstance : IExposable
     public void ExposeData()
     {
         Scribe_Values.Look(ref definitionName, "definition", "");
+        Scribe_Values.Look(ref playId, "playId");
         Scribe_References.Look(ref map, "map");
         Scribe_References.Look(ref quest, "quest");
         Scribe_References.Look(ref originalMap, "originalMap");
@@ -243,6 +286,7 @@ public sealed class CQFCinematicInstance : IExposable
         return null;
     }
 
+    private int playId;
     private CQFCinematicDef definition = null!;
     private string definitionName = "";
     private Map map = null!;

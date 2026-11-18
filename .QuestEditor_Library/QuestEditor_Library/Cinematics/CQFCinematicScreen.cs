@@ -51,7 +51,7 @@ public sealed class CQFCinematicScreen : Window
             if (instance.AllowSkip || instance.IsPreview)
             {
                 Rect skip = SkipButtonRect;
-                if (CQFUIStyle.ButtonText(skip, "CQF_Cinematic_Skip".Translate())) host.Stop(instance, CQFCinematicOutcome.Skipped);
+                if (CQFUIStyle.ButtonText(skip, "CQF_Cinematic_Skip".Translate())) RequestSkip();
             }
             if (instance.LockInput && Event.current.type is EventType.KeyDown or EventType.MouseDown or EventType.MouseDrag or EventType.ScrollWheel)
                 Event.current.Use();
@@ -59,19 +59,31 @@ public sealed class CQFCinematicScreen : Window
         catch (Exception error)
         {
             Log.Error("[CQF] Cinematic screen failed: " + error);
-            host.Stop(instance, CQFCinematicOutcome.Failed);
+            if (GameComponent_Cinematics.Lockstep) host.DetachPresentation(instance);
+            else host.Stop(instance, CQFCinematicOutcome.Failed);
         }
     }
 
     public override void OnCancelKeyPressed()
     {
-        if (instance.AllowSkip || instance.IsPreview) host.Stop(instance, CQFCinematicOutcome.Skipped);
+        if (instance.AllowSkip || instance.IsPreview) RequestSkip();
         Event.current.Use();
     }
 
     public override void PostClose()
     {
-        if (!released) host.Stop(instance, CQFCinematicOutcome.Cancelled);
+        if (released) return;
+        // Lockstep: something closed this peer's screen; playback goes on, only the view is gone.
+        if (GameComponent_Cinematics.Lockstep) host.DetachPresentation(instance);
+        else host.Stop(instance, CQFCinematicOutcome.Cancelled);
+    }
+
+    public CQFCinematicInstance Instance => instance;
+
+    private void RequestSkip()
+    {
+        if (GameComponent_Cinematics.Lockstep) GameComponent_Cinematics.RequestStop(instance.PlayId, CQFCinematicOutcome.Skipped);
+        else host.Stop(instance, CQFCinematicOutcome.Skipped);
     }
 
     public void Release()

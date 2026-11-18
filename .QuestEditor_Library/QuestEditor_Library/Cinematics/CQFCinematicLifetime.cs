@@ -27,7 +27,7 @@ public sealed class CQFCinematicLifetime : MonoBehaviour
             return;
         }
         CQFCinematicInstance? active = host.Active;
-        if (active == null) return;
+        if (active == null || !host.ShowsPresentation(active)) return;
         CQFCinematicPresentation view = active.Presentation;
         if (view.HasCamera)
             Find.CameraDriver.SetRootPosAndSize(view.CameraPosition + view.ShakeOffset, view.CameraSize);
