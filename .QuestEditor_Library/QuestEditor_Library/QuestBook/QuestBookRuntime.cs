@@ -47,6 +47,7 @@ namespace QuestEditor_Library
                 instanceId = "QuestBook_" + quest.id,
                 bookDef = bookDef,
                 boundQuest = quest,
+                ownerFaction = QuestBookFactionUtility.DefaultOwner(quest),
                 state = QuestBookState.Active
             };
             instance.Initialize();
@@ -71,6 +72,7 @@ namespace QuestEditor_Library
             {
                 instanceId = "QuestBook_Auto_" + bookDef.defName,
                 bookDef = bookDef,
+                ownerFaction = QuestBookFactionUtility.DefaultOwner(null),
                 state = QuestBookState.Active
             };
             instance.Initialize();
@@ -203,11 +205,16 @@ namespace QuestEditor_Library
         public string instanceId;
         public QuestBookDef bookDef;
         public Quest boundQuest;
+        /// <summary>The player faction this book belongs to; its maps are the ones objectives count. Null in saves from before it existed.</summary>
+        public Faction? ownerFaction;
         public QuestBookState state;
         public List<QuestBookChapterState> chapters = new List<QuestBookChapterState>();
         public List<QuestBookStepState> steps = new List<QuestBookStepState>();
         public int startedTick;
         public int completedTick;
+
+        /// <summary><see cref="ownerFaction"/>, or for an older instance without one <see cref="QuestBookFactionUtility.DefaultOwner"/>.</summary>
+        public Faction OwnerFaction => ownerFaction ?? QuestBookFactionUtility.DefaultOwner(boundQuest);
 
         public void Initialize()
         {
@@ -356,8 +363,11 @@ namespace QuestEditor_Library
                 Log.Error("CQF task book step could not be failed: " + stepId);
                 return;
             }
-            stepState.status = QuestBookStepStatus.Failed;
-            RunActions(stepDef.onFailActions, quest);
+            using (QuestBookFactionUtility.Enter(OwnerFaction))
+            {
+                stepState.status = QuestBookStepStatus.Failed;
+                RunActions(stepDef.onFailActions, quest);
+            }
         }
 
         public void Complete(Quest quest, bool endQuest)
@@ -390,6 +400,7 @@ namespace QuestEditor_Library
             Scribe_Values.Look(ref instanceId, "instanceId");
             Scribe_Defs.Look(ref bookDef, "bookDef");
             Scribe_References.Look(ref boundQuest, "boundQuest");
+            Scribe_References.Look(ref ownerFaction, "ownerFaction");
             Scribe_Values.Look(ref state, "state", QuestBookState.Locked);
             Scribe_Collections.Look(ref chapters, "chapters", LookMode.Deep);
             Scribe_Collections.Look(ref steps, "steps", LookMode.Deep);
@@ -431,6 +442,15 @@ namespace QuestEditor_Library
             {
                 return;
             }
+            // Letter, rewards and actions go to the owner faction (reward drop map, Faction.OfPlayer in actions).
+            using (QuestBookFactionUtility.Enter(OwnerFaction))
+            {
+                CompleteStep(stepState, stepDef, targets);
+            }
+        }
+
+        private void CompleteStep(QuestBookStepState stepState, QuestBookStep stepDef, Dictionary<string, TargetInfo> targets)
+        {
             stepState.status = QuestBookStepStatus.Completed;
             Find.LetterStack.ReceiveLetter(
                 "CQF_QuestBook_StepCompletedLabel".Translate(stepDef.Label),
@@ -464,13 +484,24 @@ namespace QuestEditor_Library
             {
                 return;
             }
-            foreach (QuestBookStepState stepState in steps.Where(x => x.status == QuestBookStepStatus.Active).ToList())
+            using (QuestBookFactionUtility.Enter(OwnerFaction))
             {
-                CheckObjectives(stepState.stepId);
+                foreach (QuestBookStepState stepState in steps.Where(x => x.status == QuestBookStepStatus.Active).ToList())
+                {
+                    CheckObjectivesInScope(stepState.stepId);
+                }
             }
         }
 
         public bool CheckObjectives(string stepId)
+        {
+            using (QuestBookFactionUtility.Enter(OwnerFaction))
+            {
+                return CheckObjectivesInScope(stepId);
+            }
+        }
+
+        private bool CheckObjectivesInScope(string stepId)
         {
             if (state != QuestBookState.Active)
             {
@@ -504,7 +535,7 @@ namespace QuestEditor_Library
                 if (objective?.RequiresCheck == true)
                 {
                     hasCheckableObjective = true;
-                    objective.Check(progress);
+                    objective.Check(progress, this);
                 }
             }
             TryCompleteStep(stepState, stepDef, new Dictionary<string, TargetInfo>());

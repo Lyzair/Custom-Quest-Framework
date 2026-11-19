@@ -21,12 +21,20 @@ namespace QuestEditor_Library
 
         public override bool Check(QuestBookObjectiveProgress progress)
         {
+            return Check(progress, null);
+        }
+
+        // Counts the owner faction's buildings on its home maps. In single player the owner is the
+        // player faction and this equals listerBuildings.AllBuildingsColonistOfDef on IsPlayerHome maps.
+        public override bool Check(QuestBookObjectiveProgress progress, QuestBookInstance? instance)
+        {
             if (targetThingDef == null || progress == null)
             {
                 return false;
             }
-            int count = Find.Maps.Where(map => map.IsPlayerHome)
-                .Sum(map => map.listerBuildings.AllBuildingsColonistOfDef(targetThingDef).Count);
+            Faction owner = instance?.OwnerFaction ?? Faction.OfPlayer;
+            int count = QuestBookFactionUtility.HomeMaps(owner)
+                .Sum(map => map.listerThings.ThingsOfDef(targetThingDef).Count(thing => thing.Faction == owner));
             progress.currentCount = count;
             progress.completed = count >= TargetCount;
             return true;
