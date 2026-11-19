@@ -21,11 +21,20 @@ namespace QuestEditor_Library
 
         public override bool Check(QuestBookObjectiveProgress progress)
         {
+            return Check(progress, null);
+        }
+
+        // Stored resources on the owner faction's home maps. map.resourceCounter is the current player
+        // faction's; QuestBookInstance.CheckObjectives runs inside QuestBookFactionUtility.Enter(owner),
+        // which a multiplayer integration uses to swap in the owner's per-faction map data.
+        public override bool Check(QuestBookObjectiveProgress progress, QuestBookInstance? instance)
+        {
             if (targetThingDef == null || progress == null)
             {
                 return false;
             }
-            int count = Find.Maps.Where(map => map.IsPlayerHome).Sum(map => map.resourceCounter.GetCount(targetThingDef));
+            Faction owner = instance?.OwnerFaction ?? Faction.OfPlayer;
+            int count = QuestBookFactionUtility.HomeMaps(owner).Sum(map => map.resourceCounter.GetCount(targetThingDef));
             progress.currentCount = count;
             progress.completed = count >= TargetCount;
             return true;

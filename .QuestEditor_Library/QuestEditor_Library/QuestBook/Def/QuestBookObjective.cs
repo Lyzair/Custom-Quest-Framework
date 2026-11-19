@@ -61,6 +61,15 @@ namespace QuestEditor_Library
             return false;
         }
 
+        /// <summary>
+        /// Check with the book instance it belongs to, so a count can be limited to the book's owner
+        /// faction (<see cref="QuestBookInstance.OwnerFaction"/>). Defaults to <see cref="Check(QuestBookObjectiveProgress)"/>.
+        /// </summary>
+        public virtual bool Check(QuestBookObjectiveProgress progress, QuestBookInstance? instance)
+        {
+            return Check(progress);
+        }
+
         public virtual void Draw(ref float y, Rect inRect, float x)
         {
             using CQFUIScope cqfUIScope = new CQFUIScope(inRect.width);
