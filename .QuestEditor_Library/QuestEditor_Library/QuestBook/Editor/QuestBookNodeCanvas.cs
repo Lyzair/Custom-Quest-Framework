@@ -374,7 +374,7 @@ namespace QuestEditor_Library
                 current.Use();
                 return;
             }
-            if (current.button == 1)
+            if (current.button == 1 && editable)
             {
                 SelectedStep = clicked;
                 OpenContextMenu(book, clicked, chapter, mouse);
