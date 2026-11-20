@@ -275,11 +275,14 @@ namespace QuestEditor_Library
         public override void ExposeData()
         {
             base.ExposeData();
-            if (Scribe.mode == LoadSaveMode.Saving)
+            bool saving = Scribe.mode == LoadSaveMode.Saving;
+            Dictionary<Thing, DialogManagerDef> liveDialogs = this.dialogsWithTargets;
+            Dictionary<int, QuestData> liveDatas = this.datas;
+            if (saving)
             {
-                this.dialogsWithTargets.RemoveAll(d => (d.Value.removeWhenThingDespawned && !d.Key.Spawned) || (d.Value.removeWhenPawnDied && d.Key is Pawn p && p.Dead));
+                this.dialogsWithTargets = CQFSaveCleanup.Pruned(liveDialogs, d => (d.Value.removeWhenThingDespawned && !d.Key.Spawned) || (d.Value.removeWhenPawnDied && d.Key is Pawn p && p.Dead));
                 List<Quest> qs = Find.QuestManager.QuestsListForReading.FindAll(q => q.Historical);
-                this.datas.RemoveAll(v => !v.Value.retainAfterQuestEnd && qs.Exists(q=> q.id == v.Key));
+                this.datas = CQFSaveCleanup.Pruned(liveDatas, v => !v.Value.retainAfterQuestEnd && qs.Exists(q=> q.id == v.Key));
             } 
             Scribe_Deep.Look(ref this.globalData, "globalData");
             Scribe_Collections.Look(ref this.requests, "QE_GameComponent_Editor_requests",LookMode.Deep);
@@ -288,6 +291,11 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.datas, "QE_GameComponent_Editor_datas", LookMode.Value, LookMode.Deep, ref this.tmpQuestIndex, ref this.tmpQuestData);
 
             Scribe_Collections.Look(ref this.CACDs, "CACDs", LookMode.Def, LookMode.Deep, ref this.tmpCACDs, ref this.tmpCACDs_CD);
+            if (saving)
+            {
+                this.dialogsWithTargets = liveDialogs;
+                this.datas = liveDatas;
+            }
         }
 
         private QuestData globalData = new QuestData();
@@ -443,12 +451,18 @@ namespace QuestEditor_Library
         public void ExposeData()
         {
             Scribe_Values.Look(ref this.retainAfterQuestEnd, "retainAfterQuestEnd");
-            if (Scribe.mode == LoadSaveMode.Saving && this.retainAfterQuestEnd)
+            bool pruneTargets = Scribe.mode == LoadSaveMode.Saving && this.retainAfterQuestEnd;
+            List<TargetWithKey> liveTargets = this.TargetDatas;
+            if (pruneTargets)
             {
-                this.TargetDatas.RemoveAll(t => t.target.Map != null && t.target.Map.Disposed);
+                this.targetDatas = CQFSaveCleanup.Pruned(liveTargets, t => t.target.Map != null && t.target.Map.Disposed);
             }
             Scribe_Collections.Look(ref this.pawnGroups, "QuestData_pawnGroups", LookMode.Deep);
             Scribe_Collections.Look(ref this.targetDatas, "QuestData_targetDatas", LookMode.Deep);
+            if (pruneTargets)
+            {
+                this.targetDatas = liveTargets;
+            }
             Scribe_Collections.Look(ref this.values, "QuestData_values", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref this.values_B, "QuestData_values_B", LookMode.Value, LookMode.Value);
             Scribe_Collections.Look(ref this.lords, "QuestData_lords", LookMode.Value, LookMode.Reference, ref this.tmpNames, ref this.tmpLord);

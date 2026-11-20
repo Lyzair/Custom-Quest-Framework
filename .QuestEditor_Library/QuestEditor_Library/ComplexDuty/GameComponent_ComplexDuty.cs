@@ -112,11 +112,17 @@ namespace QuestEditor_Library
         public override void ExposeData()
         {
             base.ExposeData();
-            if (Scribe.mode == LoadSaveMode.Saving)
+            bool saving = Scribe.mode == LoadSaveMode.Saving;
+            Dictionary<Pawn, CustomDutyMap> liveRuntimes = saving ? this.Runtimes : null;
+            if (saving)
             {
-                this.Runtimes.RemoveAll(pair => pair.Key == null || pair.Key.Destroyed || pair.Key.Dead || pair.Value?.dutyMap == null);
+                this.runtimes = CQFSaveCleanup.Pruned(liveRuntimes, pair => pair.Key == null || pair.Key.Destroyed || pair.Key.Dead || pair.Value?.dutyMap == null);
             }
             Scribe_Collections.Look(ref this.runtimes, "CQF_ComplexDuty_runtimes", LookMode.Reference, LookMode.Deep, ref this.tmpPawns, ref this.tmpRuntimes);
+            if (saving)
+            {
+                this.runtimes = liveRuntimes;
+            }
             if (Scribe.mode == LoadSaveMode.PostLoadInit && this.runtimes != null)
             {
                 foreach (KeyValuePair<Pawn, CustomDutyMap> pair in this.runtimes)

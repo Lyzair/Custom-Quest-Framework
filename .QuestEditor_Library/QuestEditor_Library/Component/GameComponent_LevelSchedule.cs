@@ -82,11 +82,17 @@ namespace QuestEditor_Library
         public override void ExposeData()
         {
             base.ExposeData();
-            if (Scribe.mode == LoadSaveMode.Saving)
+            bool saving = Scribe.mode == LoadSaveMode.Saving;
+            Dictionary<Pawn, LevelSchedule> liveSchedules = this.schedules;
+            if (saving)
             {
-                this.schedules.RemoveAll(s => s.Key == null || s.Key.Dead || s.Key.Destroyed);
+                this.schedules = CQFSaveCleanup.Pruned(liveSchedules, s => s.Key == null || s.Key.Dead || s.Key.Destroyed);
             }
             Scribe_Collections.Look(ref this.schedules, "schedules", LookMode.Reference, LookMode.Deep, ref this.schedules_p, ref this.schedules_s);
+            if (saving)
+            {
+                this.schedules = liveSchedules;
+            }
         }
 
         public List<LevelSchedule> schedules_CD = new List<LevelSchedule>();
