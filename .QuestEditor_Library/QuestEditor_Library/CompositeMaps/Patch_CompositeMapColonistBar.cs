@@ -13,10 +13,13 @@ internal static class Patch_CompositeMapColonistBar
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         List<CodeInstruction> code = instructions.ToList();
-        int mapsIndex = code.FindIndex(instruction => instruction.Calls(findMaps));
-        if (mapsIndex < 0 || code.FindLastIndex(instruction => instruction.Calls(findMaps)) != mapsIndex)
-            throw new InvalidOperationException("[CQF] Expected one native colonist bar map lookup.");
-        code[mapsIndex].operand = mapsForColonistBar;
+        // Filter what is added to tmpMaps instead of replacing the Find.Maps call: other transpilers on this
+        // method (Multiplayer's hideOtherPlayersInColonistBar, Vehicle Map Framework) rewrite or wrap that call,
+        // so it may be gone or changed by the time this runs.
+        int mapsIndex = code.FindIndex(instruction => instruction.Calls(addMaps));
+        if (mapsIndex < 0 || code.FindLastIndex(instruction => instruction.Calls(addMaps)) != mapsIndex)
+            throw new InvalidOperationException("[CQF] Expected one native colonist bar map list fill.");
+        code.Insert(mapsIndex, new CodeInstruction(OpCodes.Call, filterMaps));
 
         int index = code.FindIndex(instruction => instruction.Calls(calculateDrawLocs));
         if (index < 0 || code.FindLastIndex(instruction => instruction.Calls(calculateDrawLocs)) != index)
@@ -40,13 +43,12 @@ internal static class Patch_CompositeMapColonistBar
         return code;
     }
 
-    private static List<Map> MapsForColonistBar()
+    private static IEnumerable<Map> FilterMapsForColonistBar(IEnumerable<Map> maps)
     {
-        List<Map> maps = Find.Maps;
         if (GameComponent_MapManager.Instance is not GameComponent_MapManager manager || manager.CompositeMaps.Count == 0)
             return maps;
 
-        List<Map> visible = new(maps.Count);
+        List<Map> visible = new();
         foreach (Map map in maps)
             if (manager.GetCompositeMap(map) is not CQFCompositeMapInstance instance || instance.EntryMap == map)
                 visible.Add(map);
@@ -71,9 +73,9 @@ internal static class Patch_CompositeMapColonistBar
         finder.CalculateDrawLocs(drawLocs, out scale, groupCount);
     }
 
-    private static readonly MethodInfo findMaps = AccessTools.PropertyGetter(typeof(Find), nameof(Find.Maps));
-    private static readonly MethodInfo mapsForColonistBar = AccessTools.Method(typeof(Patch_CompositeMapColonistBar),
-        nameof(MapsForColonistBar));
+    private static readonly MethodInfo addMaps = AccessTools.Method(typeof(List<Map>), nameof(List<Map>.AddRange));
+    private static readonly MethodInfo filterMaps = AccessTools.Method(typeof(Patch_CompositeMapColonistBar),
+        nameof(FilterMapsForColonistBar));
     private static readonly MethodInfo calculateDrawLocs = AccessTools.Method(typeof(ColonistBarDrawLocsFinder),
         nameof(ColonistBarDrawLocsFinder.CalculateDrawLocs), new[] { typeof(List<Vector2>), typeof(float).MakeByRefType(), typeof(int) });
     private static readonly MethodInfo calculateWithCompositeEntries = AccessTools.Method(typeof(Patch_CompositeMapColonistBar),
